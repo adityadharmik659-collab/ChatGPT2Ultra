@@ -1,24 +1,44 @@
+
 const express = require('express');
 const cors = require('cors');
-const Groq = require('groq-sdk');
+require('dotenv').config();
+
 const app = express();
 app.use(cors());
 app.use(express.json());
 
-const groq = new Groq({ apiKey: process.env.GROQ_KEY });
-
-app.get('/', (req, res) => res.send('Backend Live Hai!'));
-
 app.post('/chat', async (req, res) => {
   try {
-    const chat = await groq.chat.completions.create({
-      messages: [{ role: 'user', content: req.body.message }],
-      model: 'llama-3.3-70b-versatile',
+    const { message, history } = req.body;
+    
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${process.env.GROQ_API_KEY}`
+      },
+      body: JSON.stringify({
+        model: "llama-3.1-8b-instant",
+        messages: [
+          { role: "system", content: "You are ChatGPT Ultra, a helpful AI assistant." },
+          ...(history || []),
+          { role: "user", content: message }
+        ]
+      })
     });
-    res.json({ reply: chat.choices[0].message.content });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
+
+    const data = await response.json();
+    
+    if(data.error){
+      return res.status(500).json(data);
+    }
+
+    res.json({ reply: data.choices[0].message.content });
+
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 
-app.listen(10000, () => console.log('Server Started'));
+const PORT = process.env.PORT || 10000;
+app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
