@@ -1,5 +1,4 @@
 
-
 name: Build ChatGPT 2.0 APK
 
 on:
@@ -22,20 +21,32 @@ jobs:
           java-version: '17'
 
       - name: Extract project
-        run: |
-          unzip -o ChatGPT2Ultra-Android.zip -d project
+        run: unzip -o ChatGPT2Ultra-Android.zip -d project
 
       - name: Setup Android SDK
         run: |
-          export ANDROID_HOME=/usr/local/lib/android/sdk
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+      - name: Fix Java Kotlin compatibility
+        run: |
+          python3 - <<'PY'
+          p = "project/ChatGPT2Ultra/app/build.gradle.kts"
+          s = open(p).read()
+          s = s.replace(
+              '    buildFeatures { compose = true }',
+              '''    compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+              buildFeatures { compose = true }'''
+          )
+          open(p, "w").write(s)
+          PY
 
       - name: Build APK
         run: gradle -p project/ChatGPT2Ultra assembleDebug
